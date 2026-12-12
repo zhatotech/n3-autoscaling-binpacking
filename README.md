@@ -40,9 +40,11 @@ per-pod CPU energy.
 ├── .gitignore
 ├── code/
 │   ├── controller/            # A1 load-metric autoscaler (Python, stdlib)
+│   ├── scheduler/             # B1 2D FFD bin-packing placement policy (Python, stdlib)
 │   ├── collector/             # Locust traffic generator + telemetry writer
 │   ├── manifests/             # Kubernetes YAML (namespace, RBAC, Online Boutique, controller)
-│   ├── tools/                 # run planning, execution, verification, reconciliation, analysis
+│   ├── tools/                 # run planning, execution, verification, reconciliation
+│   ├── analysis/              # RCBD two-way ANOVA + descriptive statistics (Python, stdlib)
 │   └── tests/                 # deterministic verification harness (offline test suite)
 ├── data/
 │   └── m2.3-campaign/         # sealed evidence: 40 runs + CAMPAIGN_INDEX.json + SHA256SUMS
@@ -56,10 +58,12 @@ per-pod CPU energy.
 | Path | Purpose |
 |------|---------|
 | `code/controller/` | The **A1** actuation controller: a load-metric (RPS-per-pod) autoscaler with a p90 guardrail, implemented in Python standard library (no external deps). |
+| `code/scheduler/` | The **B1** placement policy (`policy.py`): a deterministic 2D (CPU + memory) First-Fit Decreasing bin-packing scheduler, pure Python standard library. |
 | `code/collector/` | The **traffic generator** (`locustfile.py`) that replays the deterministic 1→2→5 RPS profile and captures per-request raw latency, plus `telemetry_writer.py`. |
 | `code/manifests/` | Kubernetes deployment manifests: namespace quota, controller RBAC, the full Online Boutique microservice suite, and the controller deployment. |
 | `code/tools/` | Campaign tooling: `run_plan.py` (RCBD plan), `execute_a1b0_campaign.py`, `verify_run.py` (16-gate verifier), `reconcile_metric.py` (dual-gate reconciliation), `analyze_run.py`, `render_manifests.py`, `config_provenance.py`. |
 | `code/tests/` | The offline verification harness that pins deterministic behaviour (166/166 checks in the confirmatory campaign). |
+| `code/analysis/` | `statistical_analysis.py`: reproduces the RCBD two-way ANOVA and per-cell descriptive statistics (both endpoints) directly from the sealed dataset, in pure stdlib. |
 
 > **Note.** The controller/collector deliberately use **Python standard library
 > only** (plus Locust for the load generator) so the whole pipeline is
@@ -110,6 +114,8 @@ The campaign ran on a dedicated 4-node k3s research cluster
 4. Generate the RCBD plan and run the campaign:
    `python3 code/tools/run_plan.py` then `python3 code/tools/execute_a1b0_campaign.py`.
 5. Verify each run: `python3 code/tools/verify_run.py`.
+6. Reproduce the inferential statistics (RCBD ANOVA + descriptive stats):
+   `python3 code/analysis/statistical_analysis.py`.
 
 ## Integrity & determinism
 
