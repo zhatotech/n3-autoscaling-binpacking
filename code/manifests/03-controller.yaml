@@ -1,0 +1,910 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: a1b0-controller-script
+  namespace: phd-ms-autoscale-a1b0
+  labels:
+    research.umbuton.ac.id/project: phd-microservice-autoscaling
+    research.umbuton.ac.id/arm: a1b0
+data:
+  runtime.py: |
+    """A1B0 controller runtime (stdlib only).
+    
+    Runs inside the research cluster using the same digest-pinned image as the
+    collector. No third-party dependency and no new image build is required.
+    
+    Responsibilities:
+    - receive in-run telemetry snapshots pushed by the collector (HTTP POST /snapshot)
+    - validate run identity, freshness and finiteness (fail closed)
+    - run the frozen RPS/pod policy on a fixed interval
+    - optionally actuate `deployments/frontend/scale` through the Kubernetes API
+      using the pod ServiceAccount token (stdlib urllib), or stay in shadow mode
+    - append every decision to JSONL and emit to stdout for kubectl logs
+    """
+    import json
+    import math
+    import os
+    import ssl
+    import sys
+    import threading
+    import time
+    import urllib.error
+    import urllib.request
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from pathlib import Path
+    
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from autoscaler import Controller  # noqa: E402
+    from telemetry import TelemetryError, validate_window_metadata  # noqa: E402
+    
+    NAMESPACE = os.environ.get("POD_NAMESPACE", "phd-ms-autoscale-a1b0")
+    TARGET_DEPLOYMENT = os.environ.get("TARGET_DEPLOYMENT", "frontend")
+    RUN_ID = os.environ["RUN_ID"]
+    ACTUATED = os.environ.get("ACTUATED", "false").lower() == "true"
+    STATE_TOKEN = os.environ.get("A1B0_STATE_TOKEN", "")
+    FRESHNESS_SECONDS = float(os.environ.get("FRESHNESS_SECONDS", "5"))
+    LOOP_SECONDS = float(os.environ.get("LOOP_SECONDS", "5"))
+    DECISION_LOG = Path(os.environ.get("DECISION_LOG", "/var/log/a1b0/decisions.jsonl"))
+    SA_DIR = Path("/var/run/secrets/kubernetes.io/serviceaccount")
+    API = "https://kubernetes.default.svc"
+    
+    
+    class State:
+        """Latest admitted telemetry snapshot plus counters."""
+    
+        def __init__(self):
+            self.lock = threading.Lock()
+            self.snapshot = None
+            self.accepted = 0
+            self.rejected = 0
+            self.evaluated = set()
+            self.seen_window_ids = set()
+    
+        def offer(self, payload, now):
+            problems = []
+            rps = p90 = ts = None
+            seq = None
+            metadata = None
+            if not isinstance(payload, dict):
+                problems.append("not_object")
+            else:
+                if payload.get("run_id") != RUN_ID:
+                    problems.append("run_identity_mismatch")
+                try:
+                    metadata = validate_window_metadata(payload)
+                    seq = metadata["window_id"]
+                except TelemetryError:
+                    problems.append("invalid_window_metadata")
+                try:
+                    rps = float(payload["rps"])
+                    p90 = float(payload["p90_ms"])
+                    ts = float(payload["timestamp"])
+                    if not math.isfinite(rps) or not math.isfinite(p90) or not math.isfinite(ts):
+                        problems.append("non_finite")
+                    if rps < 0 or p90 < 0:
+                        problems.append("negative_metric")
+                    if now - ts > FRESHNESS_SECONDS:
+                        problems.append("stale_snapshot")
+                    if ts - now > FRESHNESS_SECONDS:
+                        problems.append("clock_skew")
+                except (KeyError, TypeError, ValueError):
+                    problems.append("invalid_payload")
+            with self.lock:
+                if seq is not None and seq in self.seen_window_ids:
+                    problems.append("duplicate_window_id")
+                if problems:
+                    self.rejected += 1
+                    return problems
+                if seq is not None:
+                    self.seen_window_ids.add(seq)
+                self.snapshot = {"rps": rps, "p90_ms": p90, "timestamp": ts,
+                                 "window_id": seq,
+                                 "window_requests": metadata["window_requests"],
+                                 "window_duration_s": metadata["window_duration_s"],
+                                 "received_at": now,
+                                 "evaluated": False, "problems": []}
+                self.accepted += 1
+                return []
+    
+        def take_unevaluated(self, now):
+            """Return the newest accepted snapshot once; never re-evaluate it."""
+            with self.lock:
+                snap = self.snapshot
+                if snap is None or snap["evaluated"]:
+                    return None
+                if now - snap["received_at"] > FRESHNESS_SECONDS:
+                    return None
+                snap["evaluated"] = True
+                self.evaluated.add((snap.get("window_id"), snap["timestamp"]))
+                return dict(snap)
+    
+        def fresh(self, now):
+            with self.lock:
+                snap = self.snapshot
+            if snap is None or now - snap["received_at"] > FRESHNESS_SECONDS:
+                return None
+            return snap
+    
+    
+    STATE = State()
+    def policy_from_env(environ):
+        """Build policy from an explicit environment mapping; fail closed on drift."""
+        return Controller(
+            target_rps_per_pod=float(environ.get("TARGET_RPS_PER_POD", "20")),
+            p90_guardrail_ms=float(environ.get("P90_GUARDRAIL_MS", "500")),
+            min_replicas=int(environ.get("MIN_REPLICAS", "1")),
+            max_replicas=int(environ.get("MAX_REPLICAS", "5")),
+            scale_out_windows=int(environ.get("SCALE_OUT_WINDOWS", "2")),
+            scale_in_windows=int(environ.get("SCALE_IN_WINDOWS", "3")),
+            cooldown_windows=int(environ.get("COOLDOWN_WINDOWS", "0")),
+            ewma_alpha=float(environ.get("EWMA_ALPHA", "0.3")),
+        )
+    
+    
+    POLICY = policy_from_env(os.environ)
+    
+    
+    def append_decision(record):
+        DECISION_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with DECISION_LOG.open("a") as stream:
+            stream.write(json.dumps(record, sort_keys=True) + "\n")
+        print(json.dumps(record, sort_keys=True), flush=True)
+    
+    
+    class Handler(BaseHTTPRequestHandler):
+        MAX_BODY_BYTES = 2048
+    
+        def do_POST(self):  # noqa: N802
+            if self.path != "/snapshot":
+                self.send_error(404)
+                return
+            if self.headers.get_content_type() != "application/json":
+                self.send_error(415)
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "-1"))
+            except (TypeError, ValueError):
+                self.send_error(400)
+                return
+            if length < 1 or length > self.MAX_BODY_BYTES:
+                self.send_error(413 if length > self.MAX_BODY_BYTES else 400)
+                return
+            raw = self.rfile.read(length)
+            try:
+                payload = json.loads(raw.decode())
+            except (ValueError, UnicodeDecodeError):
+                payload = None
+            if not isinstance(payload, dict) or not payload.get("window_id"):
+                self.send_error(400)
+                return
+            with STATE.lock:
+                previous = STATE.snapshot
+            if previous is not None and str(payload["window_id"]) == str(previous.get("window_id")):
+                self.send_error(409)
+                return
+            if not STATE_TOKEN or self.headers.get("X-A1B0-Token") != STATE_TOKEN:
+                self.send_error(401)
+                return
+            problems = STATE.offer(payload, time.time())
+            body = json.dumps({"accepted": not problems, "problems": problems}).encode()
+            self.send_response(200 if not problems else 409)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+    
+        def do_GET(self):  # noqa: N802
+            if self.path == "/healthz":
+                body = b'{"ok":true}'
+            else:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+    
+        def log_message(self, fmt, *args):
+            return
+    
+    
+    class KubernetesScaler:
+        """Minimal scale-subresource client using the pod ServiceAccount token."""
+    
+        def __init__(self, namespace=NAMESPACE, deployment=TARGET_DEPLOYMENT):
+            self.namespace = namespace
+            self.deployment = deployment
+            self.token = (SA_DIR / "token").read_text().strip()
+            self.context = ssl.create_default_context(cafile=str(SA_DIR / "ca.crt"))
+    
+        def _request(self, method, path, body=None):
+            data = None if body is None else json.dumps(body).encode()
+            req = urllib.request.Request(
+                f"{API}{path}", data=data, method=method,
+                headers={"Authorization": f"Bearer {self.token}",
+                         "Content-Type": "application/merge-patch+json"})
+            try:
+                with urllib.request.urlopen(req, context=self.context, timeout=10) as resp:
+                    return json.loads(resp.read().decode() or "{}")
+            except urllib.error.HTTPError as exc:
+                raise RuntimeError(f"kubernetes_api_error status={exc.code}") from exc
+    
+        def current_replicas(self):
+            obj = self._request("GET", f"/apis/apps/v1/namespaces/{self.namespace}"
+                                        f"/deployments/{self.deployment}/scale")
+            return int(obj["spec"]["replicas"])
+    
+        def scale_to(self, replicas):
+            out = self._request("PATCH", f"/apis/apps/v1/namespaces/{self.namespace}"
+                                          f"/deployments/{self.deployment}/scale",
+                                {"spec": {"replicas": int(replicas)}})
+            return int(out["spec"]["replicas"])
+    
+    
+    def control_tick(now, scaler=None, replicas=None):
+        """One policy evaluation. Never mutates when telemetry is unavailable."""
+        snap = STATE.take_unevaluated(now)
+        if snap is None:
+            # No new telemetry available or already evaluated: HOLD without advancing hysteresis
+            append_decision({"timestamp": now, "run_id": RUN_ID, "action": "hold",
+                             "desired_replicas": replicas, "current_replicas": replicas,
+                             "reason": "metric_unavailable", "actuated": False})
+            return "metric_unavailable"
+        if replicas is None:
+            try:
+                replicas = scaler.current_replicas() if scaler else 1
+            except RuntimeError:
+                append_decision({"timestamp": now, "run_id": RUN_ID, "action": "hold",
+                                 "desired_replicas": None, "current_replicas": None,
+                                 "reason": "replica_read_failed", "actuated": False})
+                return "replica_read_failed"
+        decision = POLICY.observe(rps=snap["rps"], p90_ms=snap["p90_ms"], replicas=replicas)
+        record = {"timestamp": now, "run_id": RUN_ID, "action": decision.action,
+                  "desired_replicas": decision.desired_replicas,
+                  "current_replicas": replicas, "reason": decision.reason,
+                  "rps_total": snap["rps"], "p90_ms": snap["p90_ms"],
+                  "rps_per_pod": round(snap["rps"] / max(1, replicas), 4),
+                  "window_id": snap.get("window_id"),
+                  "window_requests": snap.get("window_requests"),
+                  "window_duration_s": snap.get("window_duration_s"),
+                  "actuated": False}
+        if ACTUATED and decision.action in ("scale_out", "scale_in") and scaler is not None:
+            try:
+                confirmed = scaler.scale_to(decision.desired_replicas)
+                record["actuated"] = True
+                record["confirmed_replicas"] = confirmed
+            except RuntimeError as exc:
+                record["actuated"] = False
+                record["actuation_error"] = str(exc)
+        append_decision(record)
+        return decision.action
+    
+    
+    def main():
+        server = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8099"))), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        scaler = None
+        if ACTUATED:
+            scaler = KubernetesScaler()
+        while True:
+            control_tick(time.time(), scaler=scaler)
+            time.sleep(LOOP_SECONDS)
+    
+    
+    if __name__ == "__main__":
+        main()
+  autoscaler.py: |
+    """A1 RPS-per-pod autoscaler policy with p90 guardrail."""
+    import math
+    from dataclasses import dataclass
+    
+    # Frozen protocol constants (CONFIRMATORY_PROTOCOL_A1B0_R2_20261006).
+    # Pinned here so a drifted environment variable cannot silently redefine the treatment.
+    PROTOCOL_MAX_REPLICAS = 5
+    PROTOCOL_EWMA_ALPHA = 0.3
+    
+    
+    @dataclass(frozen=True)
+    class Decision:
+        action: str
+        desired_replicas: int
+        reason: str
+    
+    
+    class Controller:
+        def __init__(self, target_rps_per_pod, p90_guardrail_ms, min_replicas=1,
+                     max_replicas=5, scale_out_windows=2, scale_in_windows=3,
+                     cooldown_windows=0, ewma_alpha=0.3):
+            self.target_rps_per_pod = float(target_rps_per_pod)
+            self.p90_guardrail_ms = float(p90_guardrail_ms)
+            self.min_replicas, self.max_replicas = int(min_replicas), int(max_replicas)
+            self.scale_out_windows, self.scale_in_windows = int(scale_out_windows), int(scale_in_windows)
+            self.cooldown_windows, self.ewma_alpha = int(cooldown_windows), float(ewma_alpha)
+            if not math.isfinite(self.target_rps_per_pod) or self.target_rps_per_pod <= 0:
+                raise ValueError("target_rps_per_pod must be finite and positive")
+            if not math.isfinite(self.p90_guardrail_ms) or self.p90_guardrail_ms <= 0:
+                raise ValueError("p90_guardrail_ms must be finite and positive")
+            if self.min_replicas < 1 or self.max_replicas < self.min_replicas:
+                raise ValueError("invalid replica bounds")
+            if self.max_replicas > PROTOCOL_MAX_REPLICAS:
+                raise ValueError(
+                    f"max_replicas exceeds frozen protocol limit {PROTOCOL_MAX_REPLICAS}")
+            if self.scale_out_windows < 1 or self.scale_in_windows < 1 or self.cooldown_windows < 0:
+                raise ValueError("invalid window/cooldown configuration")
+            if not math.isfinite(self.ewma_alpha) or not (0 < self.ewma_alpha <= 1):
+                raise ValueError("ewma_alpha must be in (0, 1]")
+            self._ewma_rps = self._ewma_p90 = None
+            self._out_streak = self._in_streak = self._cooldown = 0
+    
+        def observe(self, rps, p90_ms, replicas):
+            try:
+                replicas = int(replicas)
+            except (TypeError, ValueError, OverflowError):
+                return Decision("hold", self.min_replicas, "invalid_replica_count")
+            try:
+                rps, p90_ms = float(rps), float(p90_ms)
+            except (TypeError, ValueError, OverflowError):
+                self._out_streak = self._in_streak = 0
+                return Decision("hold", replicas, "metric_unavailable")
+            if (not math.isfinite(rps) or not math.isfinite(p90_ms)
+                    or rps < 0 or p90_ms < 0):
+                self._out_streak = self._in_streak = 0
+                return Decision("hold", replicas, "metric_unavailable")
+    
+            if self._ewma_rps is None:
+                self._ewma_rps, self._ewma_p90 = rps, p90_ms
+            else:
+                a = self.ewma_alpha
+                self._ewma_rps = a * rps + (1 - a) * self._ewma_rps
+                self._ewma_p90 = a * p90_ms + (1 - a) * self._ewma_p90
+    
+            if self._cooldown:
+                self._cooldown -= 1
+                return Decision("hold", replicas, "cooldown")
+    
+            per_pod = self._ewma_rps / max(1, replicas)
+    
+            # Frozen protocol contract: an adverse p90 guardrail means HOLD (no actuation).
+            # This takes precedence over both scale-out and scale-in until the protocol is amended.
+            if self._ewma_p90 > self.p90_guardrail_ms:
+                self._out_streak = self._in_streak = 0
+                return Decision("hold", replicas, "p90_guardrail")
+    
+            # Scale out if high load, provided p90 guardrail is clear.
+            if per_pod > self.target_rps_per_pod:
+                self._in_streak = 0
+                if replicas >= self.max_replicas:
+                    return Decision("hold", replicas, "at_max_replicas")
+                self._out_streak += 1
+                if self._out_streak >= self.scale_out_windows:
+                    self._out_streak = 0
+                    self._cooldown = self.cooldown_windows
+                    return Decision("scale_out", replicas + 1, "rps_above_target")
+                return Decision("hold", replicas, "high_streak")
+    
+            # Scale in guarded: if p90 is higher than guardrail, prevent scale in!
+            if per_pod < self.target_rps_per_pod * 0.5:
+                self._out_streak = 0
+                if self._ewma_p90 > self.p90_guardrail_ms:
+                    self._in_streak = 0
+                    return Decision("hold", replicas, "p90_guardrail")
+                if replicas <= self.min_replicas:
+                    return Decision("hold", replicas, "at_min_replicas")
+                self._in_streak += 1
+                if self._in_streak >= self.scale_in_windows:
+                    self._in_streak = 0
+                    self._cooldown = self.cooldown_windows
+                    return Decision("scale_in", replicas - 1, "rps_below_target")
+                return Decision("hold", replicas, "low_streak")
+    
+            self._out_streak = self._in_streak = 0
+            return Decision("hold", replicas, "in_deadband")
+  telemetry.py: |
+    """Atomic in-run telemetry contract for A1B0 shadow/admission tests."""
+    import json
+    import math
+    import os
+    import tempfile
+    import time
+    from pathlib import Path
+    
+    
+    class TelemetryError(ValueError):
+        pass
+    
+    
+    def validate_window_metadata(payload):
+        """Validate explicit window identity, count and elapsed denominator."""
+        try:
+            window_id = payload["window_id"]
+            requests = payload["window_requests"]
+            duration = float(payload["window_duration_s"])
+            rps = float(payload["rps"])
+            if not isinstance(window_id, str) or not window_id.strip():
+                raise TelemetryError("invalid window_id")
+            if isinstance(requests, bool) or not isinstance(requests, int) or requests < 1:
+                raise TelemetryError("invalid window_requests")
+            if not math.isfinite(duration) or duration <= 0:
+                raise TelemetryError("invalid window_duration_s")
+            if not math.isfinite(rps) or abs(rps - requests / duration) > 1e-4:
+                raise TelemetryError("rps denominator mismatch")
+            return {"window_id": window_id, "window_requests": requests,
+                    "window_duration_s": duration}
+        except (KeyError, TypeError, ValueError) as exc:
+            if isinstance(exc, TelemetryError):
+                raise
+            raise TelemetryError("invalid window metadata") from exc
+    
+    
+    def write_snapshot(path, *, run_id, rps, p90_ms, timestamp=None):
+        
+        if not run_id or rps is None or p90_ms is None:
+            raise TelemetryError("missing telemetry field")
+        if not math.isfinite(float(rps)) or not math.isfinite(float(p90_ms)):
+            raise TelemetryError("non-finite telemetry")
+        payload = {"run_id": run_id, "rps": float(rps), "p90_ms": float(p90_ms),
+                   "timestamp": float(time.time() if timestamp is None else timestamp)}
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=target.name + ".", dir=target.parent)
+        try:
+            with os.fdopen(fd, "w") as stream:
+                json.dump(payload, stream, sort_keys=True)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(tmp, target)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+    
+    
+    def read_snapshot(path, *, expected_run_id, now=None, max_age_seconds=5.0):
+        try:
+            payload = json.loads(Path(path).read_text())
+            if payload.get("run_id") != expected_run_id:
+                raise TelemetryError("run identity mismatch")
+            stamp = float(payload["timestamp"])
+            if not math.isfinite(stamp):
+                raise TelemetryError("non-finite timestamp")
+            age = float(time.time() if now is None else now) - stamp
+            rps, p90 = float(payload["rps"]), float(payload["p90_ms"])
+            if (age < 0 or age > max_age_seconds or not math.isfinite(rps)
+                    or not math.isfinite(p90) or rps < 0 or p90 < 0):
+                raise TelemetryError("stale or invalid telemetry")
+            return {"rps": rps, "p90_ms": p90, "age_seconds": age}
+        except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            raise TelemetryError("telemetry unavailable") from exc
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: a1b0-collector-script
+  namespace: phd-ms-autoscale-a1b0
+  labels:
+    research.umbuton.ac.id/project: phd-microservice-autoscaling
+    research.umbuton.ac.id/arm: a1b0
+data:
+  locustfile.py: |
+    """Versioned Online Boutique workload with per-request raw latency capture.
+    
+    Amendment A0B0-01 (2026-10-06): accepts the documented steady-family profile names
+    (steady, steady-low, steady-medium, steady-high). Load semantics unchanged.
+    """
+    import csv
+    import datetime as dt
+    import json
+    import math
+    import os
+    import random
+    import threading
+    import time
+    import urllib.request
+    import urllib.error
+    from pathlib import Path
+    
+    from locust import FastHttpUser, LoadTestShape, TaskSet, between, events
+    from telemetry_writer import write_snapshot
+    
+    TELEMETRY_PATH = Path(os.environ.get("TELEMETRY_PATH", "/results/live-telemetry.json"))
+    TELEMETRY_WINDOW_SECONDS = int(os.environ.get("TELEMETRY_WINDOW_SECONDS", "10"))
+    window_latencies = []
+    window_started = None
+    
+    RUN_ID = os.environ["RUN_ID"]
+    SEED = int(os.environ["SEED"])
+    PROFILE = os.environ.get("PROFILE", "steady")
+    COLLECTOR_CONFIGMAP = os.environ.get("COLLECTOR_CONFIGMAP", "unknown")
+    RUN_DURATION_SECONDS = int(os.environ.get("DURATION", "180s").removesuffix("s"))
+    RESULTS_DIR = Path("/results")
+    RAW_PATH = RESULTS_DIR / "raw-latency.csv"
+    SUMMARY_PATH = RESULTS_DIR / "summary.json"
+    random.seed(SEED)
+    lock = threading.Lock()
+    latencies_ms = []
+    request_count = 0
+    failure_count = 0
+    window_index = 0
+    publish_attempts = 0
+    publish_failures = 0
+    started_at_utc = None
+    raw_file = None
+    raw_writer = None
+    products = ["0PUK6V6EV0", "1YMWWN1N4O", "2ZYFJ3GM2N", "66VCHSJNUP", "6E92ZMYYFZ", "9SIQT8TOJO", "L9ECAV7KIM", "LS4PSXUNUM", "OLJCESPC7Z"]
+    currencies = ["EUR", "USD", "JPY", "CAD", "GBP", "TRY"]
+    
+    
+    def percentile(values, p):
+        if not values:
+            return None
+        ordered = sorted(values)
+        return ordered[max(0, math.ceil(p * len(ordered)) - 1)]
+    
+    
+    @events.test_start.add_listener
+    def start_raw_capture(environment, **kwargs):
+        global raw_file, raw_writer, started_at_utc
+        started_at_utc = dt.datetime.now(dt.timezone.utc).isoformat()
+        RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+        raw_file = RAW_PATH.open("w", newline="", buffering=1)
+        raw_writer = csv.DictWriter(raw_file, fieldnames=[
+            "timestamp_utc", "run_id", "seed", "method", "name", "url",
+            "latency_ms", "response_length", "status_code", "success", "error"
+        ])
+        raw_writer.writeheader()
+    
+    
+    CONTROLLER_ENDPOINT = os.environ.get("CONTROLLER_ENDPOINT", "http://a1b0-controller:8099/snapshot")
+    CONTROLLER_TOKEN = os.environ.get("A1B0_STATE_TOKEN", "")
+    
+    def _publish_window(now):
+        global window_latencies, window_started, window_index, publish_attempts, publish_failures
+        if window_started is None:
+            window_started = now
+        elapsed = now - window_started
+        if elapsed < TELEMETRY_WINDOW_SECONDS or not window_latencies:
+            return
+        ordered = sorted(window_latencies)
+        p90 = ordered[max(0, math.ceil(0.90 * len(ordered)) - 1)]
+        rps = len(window_latencies) / elapsed
+        window_index += 1
+        window_id = f"{RUN_ID}-w{window_index:05d}"
+        window_requests = len(window_latencies)
+        window_duration_s = elapsed
+        write_snapshot(TELEMETRY_PATH, run_id=RUN_ID, rps=rps, p90_ms=p90)
+        snapshot = json.loads(TELEMETRY_PATH.read_text())
+        snapshot.update({"window_id": window_id, "window_requests": window_requests,
+                         "window_duration_s": window_duration_s})
+        tmp_path = TELEMETRY_PATH.with_name(TELEMETRY_PATH.name + ".metadata-tmp")
+        try:
+            tmp_path.write_text(json.dumps(snapshot, sort_keys=True))
+            os.replace(tmp_path, TELEMETRY_PATH)
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink()
+        payload = json.dumps({"run_id": RUN_ID, "rps": rps, "p90_ms": p90,
+                              "timestamp": time.time(), "window_id": window_id,
+                              "window_requests": window_requests,
+                              "window_duration_s": window_duration_s}).encode()
+        req = urllib.request.Request(
+            CONTROLLER_ENDPOINT, data=payload, method="POST",
+            headers={"Content-Type": "application/json",
+                     "X-A1B0-Token": CONTROLLER_TOKEN})
+        publish_attempts += 1
+        try:
+            with urllib.request.urlopen(req, timeout=1.0) as resp:
+                if resp.status != 200:
+                    publish_failures += 1
+        except Exception:
+            publish_failures += 1  # raw capture remains intact; controller fail-closes
+        window_latencies = []
+        window_started = now
+    
+    
+    def _flush_final_window(now):
+        """Attempt a final flush without inventing a partial-window denominator.
+    
+        The canonical replay contract contains complete windows only; a residual
+        tail remains in raw capture and is deliberately not published as a
+        controller metric unless it naturally reached the full window duration.
+        """
+        if not window_latencies:
+            return
+        _publish_window(now)
+    
+    
+    @events.request.add_listener
+    def record_request(request_type, name, response_time, response_length, response,
+                       context, exception, start_time, url, **kwargs):
+        global request_count, failure_count
+        success = exception is None
+        status = getattr(response, "status_code", "") if response is not None else ""
+        row = {
+            "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "run_id": RUN_ID,
+            "seed": SEED,
+            "method": request_type,
+            "name": name,
+            "url": url,
+            "latency_ms": round(float(response_time), 3),
+            "response_length": response_length or 0,
+            "status_code": status,
+            "success": success,
+            "error": "" if exception is None else str(exception),
+        }
+        with lock:
+            raw_writer.writerow(row)
+            raw_file.flush()
+            request_count += 1
+            failure_count += int(not success)
+            latencies_ms.append(float(response_time))
+            window_latencies.append(float(response_time))
+            _publish_window(time.monotonic())
+    
+    
+    @events.test_stop.add_listener
+    def stop_raw_capture(environment, **kwargs):
+        with lock:
+            stop_monotonic = time.monotonic()
+            _flush_final_window(stop_monotonic)
+            residual_tail_requests = len(window_latencies) if window_started is not None else 0
+            residual_tail_seconds = (
+                stop_monotonic - window_started
+                if residual_tail_requests
+                else 0.0
+            )
+            summary = {
+                "run_id": RUN_ID,
+                "seed": SEED,
+                "workload_profile": PROFILE,
+                "collector_configmap": COLLECTOR_CONFIGMAP,
+                "started_at_utc": started_at_utc,
+                "ended_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "request_count": request_count,
+                "total_requests": request_count,
+                "windows_published": window_index,
+                "residual_tail_requests": residual_tail_requests,
+                "residual_tail_seconds": residual_tail_seconds,
+                "failure_count": failure_count,
+                "telemetry_publish_attempts": publish_attempts,
+                "telemetry_publish_failures": publish_failures,
+                "telemetry_publish_acknowledged": publish_attempts - publish_failures,
+                "failure_rate": (failure_count / request_count) if request_count else None,
+                "latency_ms": {
+                    "min": min(latencies_ms) if latencies_ms else None,
+                    "mean": (sum(latencies_ms) / len(latencies_ms)) if latencies_ms else None,
+                    "p50": percentile(latencies_ms, 0.50),
+                    "p95": percentile(latencies_ms, 0.95),
+                    "p99": percentile(latencies_ms, 0.99),
+                    "max": max(latencies_ms) if latencies_ms else None,
+                },
+            }
+            SUMMARY_PATH.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+            if raw_file:
+                raw_file.close()
+    
+    
+    def index(taskset):
+        taskset.client.get("/", name="GET /")
+    
+    
+    def set_currency(taskset):
+        taskset.client.post("/setCurrency", {"currency_code": random.choice(currencies)}, name="POST /setCurrency")
+    
+    
+    def browse_product(taskset):
+        taskset.client.get("/product/" + random.choice(products), name="GET /product/:id")
+    
+    
+    def view_cart(taskset):
+        taskset.client.get("/cart", name="GET /cart")
+    
+    
+    def add_to_cart(taskset):
+        product = random.choice(products)
+        taskset.client.get("/product/" + product, name="GET /product/:id")
+        taskset.client.post("/cart", {"product_id": product, "quantity": random.randint(1, 10)}, name="POST /cart")
+    
+    
+    class VersionedWorkloadShape(LoadTestShape):
+        """Fixed, reproducible profiles; no manual in-run retuning."""
+        def tick(self):
+            elapsed = int(self.get_run_time())
+            if elapsed >= RUN_DURATION_SECONDS:
+                return None
+            if PROFILE in ("steady", "steady-low", "steady-medium", "steady-high"):
+                return (int(os.environ["USERS"]), int(os.environ["SPAWN_RATE"]))
+            if PROFILE == "ramp":
+                if elapsed < 30:
+                    return (5, 1)
+                if elapsed < 90:
+                    return (5 + round(45 * (elapsed - 30) / 60), 5)
+                return (50, 5)
+            if PROFILE == "spike":
+                if elapsed < 30:
+                    return (5, 1)
+                if elapsed < 90:
+                    return (150, 10)
+                return (5, 10)
+            if PROFILE == "periodic":
+                phase = elapsed % 120
+                if phase < 30:
+                    return (5, 1)
+                if phase < 60:
+                    return (50, 5)
+                if phase < 90:
+                    return (5, 5)
+                return (50, 5)
+            raise RuntimeError(f"unsupported PROFILE={PROFILE}")
+    
+    
+    class UserBehavior(TaskSet):
+        def on_start(self):
+            index(self)
+        tasks = {index: 1, set_currency: 2, browse_product: 10, add_to_cart: 2, view_cart: 3}
+    
+    
+    class WebsiteUser(FastHttpUser):
+        tasks = [UserBehavior]
+        wait_time = between(1, 3)
+  telemetry_writer.py: |
+    """Self-contained atomic telemetry writer mounted with the Locust collector."""
+    import json
+    import math
+    import os
+    import tempfile
+    import time
+    from pathlib import Path
+    
+    
+    def write_snapshot(path, *, run_id, rps, p90_ms, timestamp=None):
+        if not run_id or rps is None or p90_ms is None:
+            raise ValueError("missing telemetry field")
+        if not math.isfinite(float(rps)) or not math.isfinite(float(p90_ms)):
+            raise ValueError("non-finite telemetry")
+        payload = {"run_id": run_id, "rps": float(rps), "p90_ms": float(p90_ms),
+                   "timestamp": float(time.time() if timestamp is None else timestamp)}
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=target.name + ".", dir=target.parent)
+        try:
+            with os.fdopen(fd, "w") as stream:
+                json.dump(payload, stream, sort_keys=True)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(tmp, target)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: a1b0-controller
+  namespace: phd-ms-autoscale-a1b0
+  labels:
+    app: a1b0-controller
+    research.umbuton.ac.id/project: phd-microservice-autoscaling
+    research.umbuton.ac.id/arm: a1b0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: a1b0-controller
+  template:
+    metadata:
+      labels:
+        app: a1b0-controller
+        research.umbuton.ac.id/arm: a1b0
+    spec:
+      schedulerName: default-scheduler
+      serviceAccountName: a1b0-controller-sa
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+      - name: controller
+        image: docker.io/locustio/locust@sha256:9418a4e4731623b2d62eb17ea9c1c6dbbfa1a3258d392694a88f8e2f8c93d507
+        imagePullPolicy: IfNotPresent
+        command: ["python", "/opt/a1b0/runtime.py"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          privileged: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        env:
+        - name: RUN_ID
+          value: "a1b0-admission"           # patched by the runner per run
+        - name: ACTUATED
+          value: "false"                    # shadow until admission PASS
+        - name: POD_NAMESPACE
+          value: "phd-ms-autoscale-a1b0"
+        - name: TARGET_DEPLOYMENT
+          value: "frontend"
+        - name: TARGET_RPS_PER_POD
+          value: "20"
+        - name: P90_GUARDRAIL_MS
+          value: "500"
+        - name: FRESHNESS_SECONDS
+          value: "5"
+        - name: LOOP_SECONDS
+          value: "5"
+        - name: DECISION_LOG
+          value: "/var/log/a1b0/decisions.jsonl"
+        - name: A1B0_STATE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: a1b0-controller-token
+              key: token
+        ports:
+        - name: snapshot
+          containerPort: 8099
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8099
+          initialDelaySeconds: 3
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8099
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        resources:
+          requests: {cpu: "100m", memory: "96Mi"}
+          limits: {cpu: "500m", memory: "256Mi"}
+        volumeMounts:
+        - name: script
+          mountPath: /opt/a1b0
+          readOnly: true
+        - name: decisions
+          mountPath: /var/log/a1b0
+      volumes:
+      - name: script
+        configMap:
+          name: a1b0-controller-script
+      - name: decisions
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: a1b0-controller
+  namespace: phd-ms-autoscale-a1b0
+  labels:
+    app: a1b0-controller
+    research.umbuton.ac.id/arm: a1b0
+spec:
+  type: ClusterIP
+  selector:
+    app: a1b0-controller
+  ports:
+  - name: snapshot
+    port: 8099
+    targetPort: 8099
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: a1b0-controller-ingress
+  namespace: phd-ms-autoscale-a1b0
+  labels:
+    research.umbuton.ac.id/arm: a1b0
+spec:
+  podSelector:
+    matchLabels:
+      app: a1b0-controller
+  policyTypes: ["Ingress"]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          research.umbuton.ac.id/role: collector
+    ports:
+    - protocol: TCP
+      port: 8099

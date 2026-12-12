@@ -1,0 +1,34 @@
+{
+  "schema_version": "m2.3.artifact-manifest/v1",
+  "run_id": "M2.3-B05-R02-S1-A0B0",
+  "block_id": "B05",
+  "cell_id": "S1",
+  "configuration": "A0B0",
+  "seed_id": "Seed-205",
+  "sealed_at_iso": "2026-10-24T17:47:39.867631Z",
+  "hash_algorithm": "sha256",
+  "checksums_file": "checksums.sha256",
+  "files": [
+    {
+      "name": "http_traces.csv",
+      "bytes": 55175,
+      "sha256": "6ec604db8e3594e57d6c0d28a623fb4e2d6dbe7d2977fab796cca0293c4695c7"
+    },
+    {
+      "name": "pod_lifecycle_events.json",
+      "bytes": 6596,
+      "sha256": "1bcd5c81316e1cfcba080834c77c010f506d9e299d9fb2f015be1dedb51c8e24"
+    },
+    {
+      "name": "run_receipt.json",
+      "bytes": 6808,
+      "sha256": "78af97a8624925bdda200cc1476d866f10230551621adcd68d809c23cd589039"
+    },
+    {
+      "name": "telemetry_metrics.csv",
+      "bytes": 13634,
+      "sha256": "1f5334e05f16e332ec9976ddba9f6f67a0b5aeada5d0c1eee64a245a94d4593c"
+    }
+  ],
+  "manifest_sha256": "1fe363df6ff4efd0f5f127c2c93266a689ea368d4bc7ae67cb5f49202987efd7"
+}

@@ -1,0 +1,88 @@
+apiVersion: v1
+data:
+  locustfile.py: "\"\"\"Versioned Online Boutique workload with per-request raw latency\
+    \ capture.\n\nAmendment A0B0-01 (2026-10-06): accepts the documented steady-family\
+    \ profile names\n(steady, steady-low, steady-medium, steady-high). Load semantics\
+    \ unchanged.\n\"\"\"\nimport csv\nimport datetime as dt\nimport json\nimport math\n\
+    import os\nimport random\nimport threading\nfrom pathlib import Path\n\nfrom locust\
+    \ import FastHttpUser, LoadTestShape, TaskSet, between, events\n\nRUN_ID = os.environ[\"\
+    RUN_ID\"]\nSEED = int(os.environ[\"SEED\"])\nPROFILE = os.environ.get(\"PROFILE\"\
+    , \"steady\")\nCOLLECTOR_CONFIGMAP = os.environ.get(\"COLLECTOR_CONFIGMAP\", \"\
+    unknown\")\nRUN_DURATION_SECONDS = int(os.environ.get(\"DURATION\", \"180s\").removesuffix(\"\
+    s\"))\nRESULTS_DIR = Path(\"/results\")\nRAW_PATH = RESULTS_DIR / \"raw-latency.csv\"\
+    \nSUMMARY_PATH = RESULTS_DIR / \"summary.json\"\nrandom.seed(SEED)\nlock = threading.Lock()\n\
+    latencies_ms = []\nrequest_count = 0\nfailure_count = 0\nstarted_at_utc = None\n\
+    raw_file = None\nraw_writer = None\nproducts = [\"0PUK6V6EV0\", \"1YMWWN1N4O\"\
+    , \"2ZYFJ3GM2N\", \"66VCHSJNUP\", \"6E92ZMYYFZ\", \"9SIQT8TOJO\", \"L9ECAV7KIM\"\
+    , \"LS4PSXUNUM\", \"OLJCESPC7Z\"]\ncurrencies = [\"EUR\", \"USD\", \"JPY\", \"\
+    CAD\", \"GBP\", \"TRY\"]\n\n\ndef percentile(values, p):\n    if not values:\n\
+    \        return None\n    ordered = sorted(values)\n    return ordered[max(0,\
+    \ math.ceil(p * len(ordered)) - 1)]\n\n\n@events.test_start.add_listener\ndef\
+    \ start_raw_capture(environment, **kwargs):\n    global raw_file, raw_writer,\
+    \ started_at_utc\n    started_at_utc = dt.datetime.now(dt.timezone.utc).isoformat()\n\
+    \    RESULTS_DIR.mkdir(parents=True, exist_ok=True)\n    raw_file = RAW_PATH.open(\"\
+    w\", newline=\"\", buffering=1)\n    raw_writer = csv.DictWriter(raw_file, fieldnames=[\n\
+    \        \"timestamp_utc\", \"run_id\", \"seed\", \"method\", \"name\", \"url\"\
+    ,\n        \"latency_ms\", \"response_length\", \"status_code\", \"success\",\
+    \ \"error\"\n    ])\n    raw_writer.writeheader()\n\n\n@events.request.add_listener\n\
+    def record_request(request_type, name, response_time, response_length, response,\n\
+    \                   context, exception, start_time, url, **kwargs):\n    global\
+    \ request_count, failure_count\n    success = exception is None\n    status =\
+    \ getattr(response, \"status_code\", \"\") if response is not None else \"\"\n\
+    \    row = {\n        \"timestamp_utc\": dt.datetime.now(dt.timezone.utc).isoformat(),\n\
+    \        \"run_id\": RUN_ID,\n        \"seed\": SEED,\n        \"method\": request_type,\n\
+    \        \"name\": name,\n        \"url\": url,\n        \"latency_ms\": round(float(response_time),\
+    \ 3),\n        \"response_length\": response_length or 0,\n        \"status_code\"\
+    : status,\n        \"success\": success,\n        \"error\": \"\" if exception\
+    \ is None else str(exception),\n    }\n    with lock:\n        raw_writer.writerow(row)\n\
+    \        raw_file.flush()\n        request_count += 1\n        failure_count +=\
+    \ int(not success)\n        latencies_ms.append(float(response_time))\n\n\n@events.test_stop.add_listener\n\
+    def stop_raw_capture(environment, **kwargs):\n    with lock:\n        summary\
+    \ = {\n            \"run_id\": RUN_ID,\n            \"seed\": SEED,\n        \
+    \    \"workload_profile\": PROFILE,\n            \"collector_configmap\": COLLECTOR_CONFIGMAP,\n\
+    \            \"started_at_utc\": started_at_utc,\n            \"ended_at_utc\"\
+    : dt.datetime.now(dt.timezone.utc).isoformat(),\n            \"request_count\"\
+    : request_count,\n            \"failure_count\": failure_count,\n            \"\
+    failure_rate\": (failure_count / request_count) if request_count else None,\n\
+    \            \"latency_ms\": {\n                \"min\": min(latencies_ms) if\
+    \ latencies_ms else None,\n                \"mean\": (sum(latencies_ms) / len(latencies_ms))\
+    \ if latencies_ms else None,\n                \"p50\": percentile(latencies_ms,\
+    \ 0.50),\n                \"p95\": percentile(latencies_ms, 0.95),\n         \
+    \       \"p99\": percentile(latencies_ms, 0.99),\n                \"max\": max(latencies_ms)\
+    \ if latencies_ms else None,\n            },\n        }\n        SUMMARY_PATH.write_text(json.dumps(summary,\
+    \ indent=2, sort_keys=True) + \"\\n\")\n        if raw_file:\n            raw_file.close()\n\
+    \n\ndef index(taskset):\n    taskset.client.get(\"/\", name=\"GET /\")\n\n\ndef\
+    \ set_currency(taskset):\n    taskset.client.post(\"/setCurrency\", {\"currency_code\"\
+    : random.choice(currencies)}, name=\"POST /setCurrency\")\n\n\ndef browse_product(taskset):\n\
+    \    taskset.client.get(\"/product/\" + random.choice(products), name=\"GET /product/:id\"\
+    )\n\n\ndef view_cart(taskset):\n    taskset.client.get(\"/cart\", name=\"GET /cart\"\
+    )\n\n\ndef add_to_cart(taskset):\n    product = random.choice(products)\n    taskset.client.get(\"\
+    /product/\" + product, name=\"GET /product/:id\")\n    taskset.client.post(\"\
+    /cart\", {\"product_id\": product, \"quantity\": random.randint(1, 10)}, name=\"\
+    POST /cart\")\n\n\nclass VersionedWorkloadShape(LoadTestShape):\n    \"\"\"Fixed,\
+    \ reproducible profiles; no manual in-run retuning.\"\"\"\n    def tick(self):\n\
+    \        elapsed = int(self.get_run_time())\n        if elapsed >= RUN_DURATION_SECONDS:\n\
+    \            return None\n        if PROFILE in (\"steady\", \"steady-low\", \"\
+    steady-medium\", \"steady-high\"):\n            return (int(os.environ[\"USERS\"\
+    ]), int(os.environ[\"SPAWN_RATE\"]))\n        if PROFILE == \"ramp\":\n      \
+    \      if elapsed < 30:\n                return (5, 1)\n            if elapsed\
+    \ < 90:\n                return (5 + round(45 * (elapsed - 30) / 60), 5)\n   \
+    \         return (50, 5)\n        if PROFILE == \"spike\":\n            if elapsed\
+    \ < 30:\n                return (5, 1)\n            if elapsed < 90:\n       \
+    \         return (150, 10)\n            return (5, 10)\n        if PROFILE ==\
+    \ \"periodic\":\n            phase = elapsed % 120\n            if phase < 30:\n\
+    \                return (5, 1)\n            if phase < 60:\n                return\
+    \ (50, 5)\n            if phase < 90:\n                return (5, 5)\n       \
+    \     return (50, 5)\n        raise RuntimeError(f\"unsupported PROFILE={PROFILE}\"\
+    )\n\n\nclass UserBehavior(TaskSet):\n    def on_start(self):\n        index(self)\n\
+    \    tasks = {index: 1, set_currency: 2, browse_product: 10, add_to_cart: 2, view_cart:\
+    \ 3}\n\n\nclass WebsiteUser(FastHttpUser):\n    tasks = [UserBehavior]\n    wait_time\
+    \ = between(1, 3)\n"
+kind: ConfigMap
+metadata:
+  labels:
+    research.umbuton.ac.id/amendment: a0b0-01
+    research.umbuton.ac.id/arm: a0b0
+    research.umbuton.ac.id/workload: online-boutique
+  name: a0b0-latency-collector-script-v2
+  namespace: phd-ms-autoscale-a0b0

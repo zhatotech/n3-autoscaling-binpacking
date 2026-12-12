@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: phd-ms-autoscale-a1b0
+  labels:
+    research.umbuton.ac.id/project: phd-microservice-autoscaling
+    research.umbuton.ac.id/arm: a1b0
+    research.umbuton.ac.id/phase: admission
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: a1b0-envelope
+  namespace: phd-ms-autoscale-a1b0
+  labels:
+    research.umbuton.ac.id/project: phd-microservice-autoscaling
+    research.umbuton.ac.id/arm: a1b0
+spec:
+  hard:
+    requests.cpu: "4000m"
+    requests.memory: "4Gi"
+    limits.cpu: "8"
+    limits.memory: "8Gi"
+    pods: "25"
+    count/jobs.batch: "5"

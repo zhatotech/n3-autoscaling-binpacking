@@ -1,0 +1,12 @@
+{
+  "run_id": "M2.3-B10-R04-S3-A0B1",
+  "block_id": "B10",
+  "cell_id": "S3",
+  "evidence_dir": "redacted",
+  "receipt_sha256": "7273d932aaaa62df4b6901a1f667db77e5f61d1996654a6716e5b417d8da73c0",
+  "manifest_sha256": "738bc8ffe05d054b7de50f51eba84af1da3e43c942bcc510b5ed6c87fbbc6104",
+  "status": "PASS",
+  "latency_p90_ms": 31.9112,
+  "cpu_energy_millicore_sec": 2031.534844,
+  "quarantine_satisfied": true
+}

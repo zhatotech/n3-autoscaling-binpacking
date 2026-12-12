@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: a1b0-controller-sa
+  namespace: phd-ms-autoscale-a1b0
+  labels:
+    research.umbuton.ac.id/project: phd-microservice-autoscaling
+    research.umbuton.ac.id/arm: a1b0
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: a1b0-controller-role
+  namespace: phd-ms-autoscale-a1b0
+  labels:
+    research.umbuton.ac.id/project: phd-microservice-autoscaling
+    research.umbuton.ac.id/arm: a1b0
+rules:
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  resourceNames: ["frontend"]
+  verbs: ["get"]
+- apiGroups: ["apps"]
+  resources: ["deployments/scale"]
+  resourceNames: ["frontend"]
+  verbs: ["get", "patch", "update"]
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: a1b0-controller-rb
+  namespace: phd-ms-autoscale-a1b0
+  labels:
+    research.umbuton.ac.id/project: phd-microservice-autoscaling
+    research.umbuton.ac.id/arm: a1b0
+subjects:
+- kind: ServiceAccount
+  name: a1b0-controller-sa
+  namespace: phd-ms-autoscale-a1b0
+roleRef:
+  kind: Role
+  name: a1b0-controller-role
+  apiGroup: rbac.authorization.k8s.io

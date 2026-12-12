@@ -1,0 +1,247 @@
+{
+  "schema_version": "m2.3.run-receipt/v1",
+  "run_id": "M2.3-B10-R02-S2-A1B0",
+  "block_id": "B10",
+  "seed_id": "Seed-210",
+  "cell_id": "S2",
+  "configuration": "A1B0",
+  "target_cluster_ip": "redacted",
+  "target_namespace": "phd-ms-autoscale-a1b0",
+  "attempt": 0,
+  "attempt_label": "Attempt-00",
+  "timestamps": {
+    "start_iso": "2026-10-24T19:23:09.304802Z",
+    "warmup_end_iso": "2026-10-24T19:23:39.304802Z",
+    "measurement_end_iso": "2026-10-24T19:25:39.304802Z",
+    "cooldown_end_iso": "2026-10-24T19:26:09.304802Z",
+    "end_iso": "2026-10-24T19:26:09.308585Z",
+    "duration_s": 180.004,
+    "time_scale": 1.0,
+    "normative": true
+  },
+  "traffic_profile": {
+    "total_requests": 834,
+    "measurement_requests": 390,
+    "successful_requests": 390,
+    "failed_requests": 0,
+    "failure_ratio": 0.0,
+    "throughput_actual_rps": 3.25,
+    "throughput_target_rps": 3.25,
+    "phase_results": [
+      {
+        "cohort": "warmup",
+        "target_rps": 1.0,
+        "duration_s": 30.001,
+        "requests_sent": 30,
+        "errors": 0,
+        "actual_rps": 0.999982
+      },
+      {
+        "cohort": "measurement",
+        "target_rps": 1.0,
+        "duration_s": 30.0,
+        "requests_sent": 30,
+        "errors": 0,
+        "actual_rps": 0.999991
+      },
+      {
+        "cohort": "measurement",
+        "target_rps": 2.0,
+        "duration_s": 30.0,
+        "requests_sent": 60,
+        "errors": 0,
+        "actual_rps": 1.99999
+      },
+      {
+        "cohort": "measurement",
+        "target_rps": 5.0,
+        "duration_s": 60.0,
+        "requests_sent": 300,
+        "errors": 0,
+        "actual_rps": 4.999984
+      },
+      {
+        "cohort": "cooldown",
+        "target_rps": 0.0,
+        "duration_s": 30.002,
+        "requests_sent": 414,
+        "errors": 0,
+        "actual_rps": 13.79902
+      }
+    ]
+  },
+  "telemetry_metrics": {
+    "sampling_interval_sec": 1.0,
+    "valid_samples_count": 120,
+    "metric_coverage_ratio": 1.0,
+    "latency_p90_ms": 67.1077,
+    "latency_mean_ms": 30.930262,
+    "latency_p50_ms": 24.5465,
+    "latency_p99_ms": 213.38802,
+    "measurement_requests": 390,
+    "successful_requests": 390,
+    "failed_requests": 0,
+    "cpu_energy_millicore_sec": 2076.222508,
+    "cpu_energy_series_points": 120,
+    "cpu_peak_millicores": 38.580857,
+    "cpu_mean_millicores": 17.490587
+  },
+  "cluster_hygiene": {
+    "pre_run_host_cpu_idle_pct": 100.0,
+    "zero_residual_pods_verified": true,
+    "pod_restarts_delta": 0,
+    "oom_killed_detected": false,
+    "same_bound_uid_verified": true,
+    "preflight_checks": [
+      {
+        "check": "baseline_replica_n0",
+        "ok": true,
+        "mandatory": true,
+        "detail": "deployment frontend replicas=1 (harus 1)"
+      },
+      {
+        "check": "pod_status",
+        "ok": true,
+        "mandatory": true,
+        "detail": "running&ready=12/12, terminating=0, total=12"
+      },
+      {
+        "check": "pod_restarts_delta",
+        "ok": null,
+        "mandatory": false,
+        "detail": "baseline belum ada; restartCount absolut=114"
+      },
+      {
+        "check": "host_cpu_idle",
+        "ok": true,
+        "mandatory": true,
+        "detail": "CPU node busy=0.00% (batas 5.0% selama 15s)"
+      },
+      {
+        "check": "tcp_time_wait_drainage",
+        "ok": true,
+        "mandatory": true,
+        "detail": "0 socket TIME-WAIT menuju redacted"
+      },
+      {
+        "check": "lockfile_process",
+        "ok": true,
+        "mandatory": true,
+        "detail": "tidak ada lockfile basi (/tmp/m2.3-campaign.lock)"
+      }
+    ],
+    "postflight_checks": [
+      {
+        "check": "baseline_replica_n0",
+        "ok": true,
+        "mandatory": true,
+        "detail": "deployment frontend replicas=1 (harus 1)"
+      },
+      {
+        "check": "pod_status",
+        "ok": true,
+        "mandatory": true,
+        "detail": "running&ready=12/12, terminating=0, total=12"
+      },
+      {
+        "check": "pod_restarts_delta",
+        "ok": true,
+        "mandatory": true,
+        "detail": "delta restartCount=0 (baseline=114, sekarang=114)"
+      },
+      {
+        "check": "host_cpu_idle",
+        "ok": true,
+        "mandatory": true,
+        "detail": "CPU node busy=0.00% (batas 5.0% selama 15s)"
+      },
+      {
+        "check": "tcp_time_wait_drainage",
+        "ok": true,
+        "mandatory": true,
+        "detail": "0 socket TIME-WAIT menuju redacted"
+      },
+      {
+        "check": "lockfile_process",
+        "ok": true,
+        "mandatory": true,
+        "detail": "tidak ada lockfile basi (/tmp/m2.3-campaign.lock)"
+      }
+    ],
+    "preflight_failures": [],
+    "postflight_failures": []
+  },
+  "evaluation_gate": {
+    "status": "PASS",
+    "eligibility": "ELIGIBLE",
+    "remarks": "Seluruh kriteria terpenuhi.",
+    "failures": [],
+    "notes": []
+  },
+  "prometheus": {
+    "base_url": "redacted",
+    "queries": [
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      }
+    ]
+  },
+  "runner": {
+    "version": "m2.3-runner/1.0.0",
+    "time_scale": 1.0
+  },
+  "sha256": "411c8b10e3a6216af1a03f9764f84e487d94b9f3065d554a47c6bf4e4b8d16d5"
+}
