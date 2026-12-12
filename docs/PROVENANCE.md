@@ -52,5 +52,6 @@ larger cluster used before the research was migrated to the dedicated 8 vCPU
 cluster because the larger cluster was considered excessive for the research
 scope. Node snapshots captured during the campaign (2026-10-21) confirm the
 environment was already **2 vCPU / ~3.8 GiB per node (8 vCPU / ~15 GiB total)
-running Kubernetes v1.36.2+k3s1**. The manuscript has been corrected to match
-the environment in which the 40 runs were actually executed.
+running Kubernetes v1.36.2+k3s1**. The corrected specification above (8 vCPU /
+~15.3 GiB) reflects the environment in which the 40 runs were actually
+executed.
