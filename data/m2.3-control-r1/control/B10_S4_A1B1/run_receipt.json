@@ -1,0 +1,711 @@
+{
+  "schema_version": "m2.3.run-receipt/v1",
+  "run_id": "M2.3c-control-B10-S4-A1B1",
+  "block_id": "B10",
+  "seed_id": "Seed-210",
+  "cell_id": "S4",
+  "configuration": "A1B1",
+  "target_cluster_ip": "127.0.0.1:9090",
+  "target_namespace": "phd-ms-autoscale-a1b1-control",
+  "attempt": 0,
+  "attempt_label": "Attempt-00",
+  "timestamps": {
+    "start_iso": "2026-12-16T12:15:08.187363Z",
+    "warmup_end_iso": "2026-12-16T12:15:38.187363Z",
+    "measurement_end_iso": "2026-12-16T12:17:38.187363Z",
+    "cooldown_end_iso": "2026-12-16T12:18:08.187363Z",
+    "end_iso": "2026-12-16T12:18:08.255790Z",
+    "duration_s": 180.068,
+    "time_scale": 1.0,
+    "normative": true
+  },
+  "traffic_profile": {
+    "total_requests": 623,
+    "measurement_requests": 390,
+    "successful_requests": 390,
+    "failed_requests": 0,
+    "failure_ratio": 0.0,
+    "throughput_actual_rps": 3.25,
+    "throughput_target_rps": 3.25,
+    "phase_results": [
+      {
+        "cohort": "warmup",
+        "target_rps": 1.0,
+        "duration_s": 30.0,
+        "requests_sent": 30,
+        "errors": 0,
+        "actual_rps": 0.999994
+      },
+      {
+        "cohort": "measurement",
+        "target_rps": 1.0,
+        "duration_s": 30.0,
+        "requests_sent": 30,
+        "errors": 0,
+        "actual_rps": 0.999995
+      },
+      {
+        "cohort": "measurement",
+        "target_rps": 2.0,
+        "duration_s": 30.0,
+        "requests_sent": 60,
+        "errors": 0,
+        "actual_rps": 1.999993
+      },
+      {
+        "cohort": "measurement",
+        "target_rps": 5.0,
+        "duration_s": 60.0,
+        "requests_sent": 300,
+        "errors": 0,
+        "actual_rps": 4.999987
+      },
+      {
+        "cohort": "cooldown",
+        "target_rps": 0.0,
+        "duration_s": 30.068,
+        "requests_sent": 203,
+        "errors": 0,
+        "actual_rps": 6.751428
+      }
+    ]
+  },
+  "telemetry_metrics": {
+    "sampling_interval_sec": 1.0,
+    "valid_samples_count": 120,
+    "metric_coverage_ratio": 1.0,
+    "latency_p90_ms": 112.838,
+    "latency_mean_ms": 97.306367,
+    "latency_p50_ms": 104.8615,
+    "latency_p99_ms": 205.1477,
+    "measurement_requests": 390,
+    "successful_requests": 390,
+    "failed_requests": 0,
+    "cpu_energy_millicore_sec": 2295.865206,
+    "cpu_energy_series_points": 120,
+    "cpu_peak_millicores": 41.686698,
+    "cpu_mean_millicores": 19.327504
+  },
+  "cluster_hygiene": {
+    "pre_run_host_cpu_idle_pct": 100.0,
+    "zero_residual_pods_verified": true,
+    "pod_restarts_delta": 0,
+    "oom_killed_detected": false,
+    "same_bound_uid_verified": true,
+    "preflight_checks": [
+      {
+        "check": "baseline_replica_n0",
+        "ok": true,
+        "mandatory": true,
+        "detail": "deployment frontend replicas=1 (harus 1)"
+      },
+      {
+        "check": "pod_status",
+        "ok": true,
+        "mandatory": true,
+        "detail": "running&ready=12/12, terminating=0, total=12"
+      },
+      {
+        "check": "pod_restarts_delta",
+        "ok": null,
+        "mandatory": false,
+        "detail": "baseline belum ada; restartCount absolut=0"
+      },
+      {
+        "check": "host_cpu_idle",
+        "ok": true,
+        "mandatory": true,
+        "detail": "CPU node busy=0.00% (batas 5.0% selama 15s)"
+      },
+      {
+        "check": "tcp_time_wait_drainage",
+        "ok": true,
+        "mandatory": true,
+        "detail": "0 socket TIME-WAIT menuju 127.0.0.1:80"
+      },
+      {
+        "check": "lockfile_process",
+        "ok": true,
+        "mandatory": true,
+        "detail": "tidak ada lockfile basi (/tmp/m2.3-control-r1.lock)"
+      }
+    ],
+    "postflight_checks": [
+      {
+        "check": "baseline_replica_n0",
+        "ok": true,
+        "mandatory": true,
+        "detail": "deployment frontend replicas=1 (harus 1)"
+      },
+      {
+        "check": "pod_status",
+        "ok": true,
+        "mandatory": true,
+        "detail": "running&ready=12/12, terminating=0, total=12"
+      },
+      {
+        "check": "pod_restarts_delta",
+        "ok": true,
+        "mandatory": true,
+        "detail": "delta restartCount=0 (baseline=0, sekarang=0)"
+      },
+      {
+        "check": "host_cpu_idle",
+        "ok": true,
+        "mandatory": true,
+        "detail": "CPU node busy=0.00% (batas 5.0% selama 15s)"
+      },
+      {
+        "check": "tcp_time_wait_drainage",
+        "ok": true,
+        "mandatory": true,
+        "detail": "0 socket TIME-WAIT menuju 127.0.0.1:80"
+      },
+      {
+        "check": "lockfile_process",
+        "ok": true,
+        "mandatory": true,
+        "detail": "tidak ada lockfile basi (/tmp/m2.3-control-r1.lock)"
+      }
+    ],
+    "preflight_failures": [],
+    "postflight_failures": []
+  },
+  "evaluation_gate": {
+    "status": "PASS",
+    "eligibility": "ELIGIBLE",
+    "remarks": "Seluruh kriteria terpenuhi.",
+    "failures": [],
+    "notes": []
+  },
+  "prometheus": {
+    "base_url": "http://192.168.12.231:80",
+    "queries": [
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      },
+      {
+        "endpoint": "query",
+        "expr": "avg(rate(node_cpu_seconds_total{mode=\"idle\"}[15s])) * 100"
+      }
+    ]
+  },
+  "runner": {
+    "version": "m2.3-runner/1.0.0",
+    "time_scale": 1.0
+  },
+  "sha256": "f78e54b7b41c0378cb00edff43588fa0450e8551598874ae942a51073d473207"
+}

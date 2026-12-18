@@ -1,0 +1,26 @@
+{
+  "campaign_id": "M2.3-control-r2",
+  "design": {
+    "backend": "S4 (A1B1) WITHOUT limits.cpu on frontend + 4 heavy backend services (currencyservice, productcatalogservice, redis-cart, recommendationservice)",
+    "backend_blocks": 10,
+    "pod_spec_change": "remove limits.cpu from frontend + 4 heavy backend services; keep requests.cpu and memory as-is",
+    "reference": "M2.3-control-r1 (frontend-only no-limit) NULL result; sealed M2.3 S4 (with-limit) as comparator"
+  },
+  "generated_at_iso": "2026-12-17T05:32:21.457159Z",
+  "label": "revision R2 backend control condition (2026-12)",
+  "runner": "m2.3-control-runner/1.1.0",
+  "runs": [
+    "M2.3c-backend-B01-S4-A1B1",
+    "M2.3c-backend-B02-S4-A1B1",
+    "M2.3c-backend-B03-S4-A1B1",
+    "M2.3c-backend-B04-S4-A1B1",
+    "M2.3c-backend-B05-S4-A1B1",
+    "M2.3c-backend-B06-S4-A1B1",
+    "M2.3c-backend-B07-S4-A1B1",
+    "M2.3c-backend-B08-S4-A1B1",
+    "M2.3c-backend-B09-S4-A1B1",
+    "M2.3c-backend-B10-S4-A1B1"
+  ],
+  "schema_version": "m2.3.control-index/v1",
+  "sealed_parent_campaign": "M2.3_CAMPAIGN_FAKTORIAL_B01_B10"
+}

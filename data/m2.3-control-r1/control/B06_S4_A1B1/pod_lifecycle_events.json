@@ -1,0 +1,242 @@
+{
+  "run_id": "M2.3c-control-B06-S4-A1B1",
+  "namespace": "phd-ms-autoscale-a1b1-control",
+  "expected_pods": 11,
+  "pre_run": {
+    "total": 12,
+    "running_ready": 12,
+    "terminating": 0,
+    "restarts_total": 0,
+    "details": [
+      {
+        "pod": "a1b1-control-controller-66658557fc-thfj8",
+        "uid": "e45c4f80-ae5c-456c-8e75-7675b0550597",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-1"
+      },
+      {
+        "pod": "adservice-5bd99fcb8d-24pvz",
+        "uid": "8eb71e31-d4b4-4d55-bb10-2fc3a2732baf",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-3"
+      },
+      {
+        "pod": "cartservice-7f96c7f969-m6f72",
+        "uid": "efaf19ea-86e4-4193-a726-3a046d42039f",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-2"
+      },
+      {
+        "pod": "checkoutservice-99f7456c-jvhzc",
+        "uid": "a5c96609-cde3-4947-aa30-d2d0bca3f4b4",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-1"
+      },
+      {
+        "pod": "currencyservice-65677df8f5-hrc8g",
+        "uid": "6229856b-1cfb-4fe3-9ab9-286796bd29ef",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-1"
+      },
+      {
+        "pod": "emailservice-59c6c5cc9-wqbwg",
+        "uid": "1d1daa86-3c66-4db3-bb7c-e9b15fba3b05",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-2"
+      },
+      {
+        "pod": "frontend-5bf6574768-8qld7",
+        "uid": "00ff2ae9-b77b-4472-ab24-5f71622c0479",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-1"
+      },
+      {
+        "pod": "paymentservice-6b59d966c-zs69k",
+        "uid": "423674bc-d4c4-4f46-914c-1fd3d91f15de",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-control"
+      },
+      {
+        "pod": "productcatalogservice-785bbd598-ffch7",
+        "uid": "0cbca7ab-b724-400e-96aa-84d80edb6334",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-2"
+      },
+      {
+        "pod": "recommendationservice-844787dcb8-m27j2",
+        "uid": "0a38e2cb-e585-4f85-93e1-037c058eb099",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-1"
+      },
+      {
+        "pod": "redis-cart-75c84c74c9-rz7v6",
+        "uid": "71abf65d-f31a-4f9a-ba6a-145ebeccc08d",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-control"
+      },
+      {
+        "pod": "shippingservice-6dd5bb6bbf-2p2z9",
+        "uid": "2bc69288-b221-4279-9a7a-0c074dac2cc7",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-2"
+      }
+    ],
+    "oom_killed": false
+  },
+  "post_run": {
+    "total": 12,
+    "running_ready": 12,
+    "terminating": 0,
+    "restarts_total": 0,
+    "details": [
+      {
+        "pod": "a1b1-control-controller-66658557fc-thfj8",
+        "uid": "e45c4f80-ae5c-456c-8e75-7675b0550597",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-1"
+      },
+      {
+        "pod": "adservice-5bd99fcb8d-24pvz",
+        "uid": "8eb71e31-d4b4-4d55-bb10-2fc3a2732baf",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-3"
+      },
+      {
+        "pod": "cartservice-7f96c7f969-m6f72",
+        "uid": "efaf19ea-86e4-4193-a726-3a046d42039f",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-2"
+      },
+      {
+        "pod": "checkoutservice-99f7456c-jvhzc",
+        "uid": "a5c96609-cde3-4947-aa30-d2d0bca3f4b4",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-1"
+      },
+      {
+        "pod": "currencyservice-65677df8f5-hrc8g",
+        "uid": "6229856b-1cfb-4fe3-9ab9-286796bd29ef",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-1"
+      },
+      {
+        "pod": "emailservice-59c6c5cc9-wqbwg",
+        "uid": "1d1daa86-3c66-4db3-bb7c-e9b15fba3b05",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-2"
+      },
+      {
+        "pod": "frontend-5bf6574768-8qld7",
+        "uid": "00ff2ae9-b77b-4472-ab24-5f71622c0479",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-1"
+      },
+      {
+        "pod": "paymentservice-6b59d966c-zs69k",
+        "uid": "423674bc-d4c4-4f46-914c-1fd3d91f15de",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-control"
+      },
+      {
+        "pod": "productcatalogservice-785bbd598-ffch7",
+        "uid": "0cbca7ab-b724-400e-96aa-84d80edb6334",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-2"
+      },
+      {
+        "pod": "recommendationservice-844787dcb8-m27j2",
+        "uid": "0a38e2cb-e585-4f85-93e1-037c058eb099",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-1"
+      },
+      {
+        "pod": "redis-cart-75c84c74c9-rz7v6",
+        "uid": "71abf65d-f31a-4f9a-ba6a-145ebeccc08d",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-control"
+      },
+      {
+        "pod": "shippingservice-6dd5bb6bbf-2p2z9",
+        "uid": "2bc69288-b221-4279-9a7a-0c074dac2cc7",
+        "phase": "Running",
+        "ready": true,
+        "deletion_timestamp": null,
+        "restart_count": 0,
+        "node": "phd-research-worker-2"
+      }
+    ],
+    "oom_killed": false
+  },
+  "restart_delta": 0,
+  "oom_killed_detected": false,
+  "collected_at_iso": "2026-12-16T12:03:00.622347Z"
+}

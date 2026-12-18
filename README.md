@@ -2,8 +2,8 @@
 
 Source code and sealed experimental data for the manuscript:
 
-> **"The Dispersion-Actuation Principle: Unveiling Non-Linear CFS Quota
-> Thrashing in Joint Microservice Autoscaling and Bin-Packing on Kubernetes"**
+> **"The Dispersion-Actuation Principle: Unveiling Non-Linear Resource Contention
+> in Joint Microservice Autoscaling and Bin-Packing on Kubernetes"**
 
 submitted to the *Journal of Grid Computing* (Springer).
 
@@ -47,10 +47,13 @@ per-pod CPU energy.
 │   ├── analysis/              # RCBD two-way ANOVA + descriptive statistics (Python, stdlib)
 │   └── tests/                 # deterministic verification harness (offline test suite)
 ├── data/
-│   └── m2.3-campaign/         # sealed evidence: 40 runs + CAMPAIGN_INDEX.json + SHA256SUMS
+│   ├── m2.3-campaign/         # sealed evidence: 40 runs + CAMPAIGN_INDEX.json + SHA256SUMS
+│   ├── m2.3-control-r1/       # control 1: frontend no-limit (control) + with-limit (repro)
+│   └── m2.3-control-r2/       # control 2: backend no-limit (10 PASS + preserved invalid attempt)
 └── docs/
     ├── PROVENANCE.md          # testbed, cluster, protocol, integrity chain
-    └── DATASET.md             # dataset schema and file formats
+    ├── DATASET.md             # dataset schema and file formats
+    └── CONTROL_CAMPAIGNS.md   # no-limit control campaigns and the mechanism correction
 ```
 
 ## Code components
@@ -86,6 +89,31 @@ Campaign-level integrity anchors: `CAMPAIGN_INDEX.json` (all 40 runs + seeds +
 per-run SHA-256) and `SHA256SUMS` / `MANIFEST_SHA256.txt`.
 
 See [docs/DATASET.md](docs/DATASET.md) for the full schema.
+
+## Control campaigns (no-limit)
+
+In response to reviewer feedback, two control campaigns were run to isolate
+whether the tail-latency collapse is caused by the CPU limits themselves (CFS
+throttling) or by co-location resource contention. Both reuse the same testbed,
+workload, and sealing/verification pipeline as the main campaign.
+
+- **`data/m2.3-control-r1/`** — *frontend no-limit*: removing the CPU limit on
+  the frontend alone (`control/`, 10 runs) produced no measurable change (a
+  null result); a with-limit reproduction (`repro/`, 10 runs) confirmed the
+  baseline is reproducible.
+- **`data/m2.3-control-r2/`** — *backend no-limit*: removing the CPU limit on
+  the frontend and the four heavy backend services (`backend/`, 10 PASS runs)
+  did not relieve the collapse — tail latency instead increased relative to the
+  limited baseline (90th percentile 258 ms vs 115 ms; 99th percentile 512 ms).
+  A preserved invalid attempt (`backend-INVALID-attempt1-oomkill/`) is kept for
+  transparency but is not part of the 10-run PASS result.
+
+Taken together, these controls show the collapse is driven by co-location
+resource contention rather than by CFS quota exhaustion, and that the per-pod
+CPU limits play a protective role. The revised manuscript (§5.3 and the
+Discussion) reports this corrected mechanism. See
+[docs/CONTROL_CAMPAIGNS.md](docs/CONTROL_CAMPAIGNS.md) for the full protocol
+and results.
 
 ## Testbed (corrected)
 

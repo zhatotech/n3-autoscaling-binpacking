@@ -1,0 +1,27 @@
+{
+  "campaign_id": "M2.3-control-r1",
+  "design": {
+    "control": "S4 (A1B1) WITHOUT limits.cpu (Burstable, no CFS quota)",
+    "control_blocks": 10,
+    "pod_spec_change": "remove limits.cpu ONLY; keep requests.cpu=100m, memory as-is",
+    "repro": "S4 (A1B1) WITH limits.cpu=200m",
+    "repro_blocks": 5
+  },
+  "generated_at_iso": "2026-12-16T11:38:46.472912Z",
+  "label": "revision R1 control condition (2026-12)",
+  "runner": "m2.3-control-runner/1.0.0",
+  "runs": [
+    "M2.3c-control-B01-S4-A1B1",
+    "M2.3c-control-B02-S4-A1B1",
+    "M2.3c-control-B03-S4-A1B1",
+    "M2.3c-control-B04-S4-A1B1",
+    "M2.3c-control-B05-S4-A1B1",
+    "M2.3c-control-B06-S4-A1B1",
+    "M2.3c-control-B07-S4-A1B1",
+    "M2.3c-control-B08-S4-A1B1",
+    "M2.3c-control-B09-S4-A1B1",
+    "M2.3c-control-B10-S4-A1B1"
+  ],
+  "schema_version": "m2.3.control-index/v1",
+  "sealed_parent_campaign": "M2.3_CAMPAIGN_FAKTORIAL_B01_B10"
+}

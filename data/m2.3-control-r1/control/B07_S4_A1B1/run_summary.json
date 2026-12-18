@@ -1,0 +1,12 @@
+{
+  "run_id": "M2.3c-control-B07-S4-A1B1",
+  "block_id": "B07",
+  "cell_id": "S4",
+  "evidence_dir": "/home/ubuntu/phd-research-a1b0/wave3-20261008/evidence/M2.3-control-r1/control/B07_S4_A1B1",
+  "receipt_sha256": "40001df067f99ff3edab10f3455b40610e173bcc58bb1364507f7d21b18a3d7f",
+  "manifest_sha256": "f3da470a70c28d4b7923f696b8f8373c6ec21d8718ba557aa1e4b40e78a58cb2",
+  "status": "PASS",
+  "latency_p90_ms": 112.6695,
+  "cpu_energy_millicore_sec": 2576.913318,
+  "quarantine_satisfied": true
+}
